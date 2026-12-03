@@ -57,6 +57,10 @@ trading_days_per_year: 252
 
 database_path: data/prices.db
 
+# Where the daily GitHub Action publishes the price CSV (the `data` branch).
+# The app and scripts/update_data.py download it from here when the local copy is missing or old.
+snapshot_url: https://raw.githubusercontent.com/rodrigomvp/portfolio-dashboard/data/prices.csv
+
 # Names shown in the dashboard (optional; falls back to the ticker symbol)
 display_names:
   EDP.LS: EDP

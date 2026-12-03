@@ -18,10 +18,7 @@ TRADING_DAYS = 252
 
 
 def simple_returns(prices: pd.DataFrame | pd.Series) -> pd.DataFrame | pd.Series:
-    """r_t = P_t / P_{t-1} - 1, dropping the first (NaN) row.
-
-    TODO (Phase 2): pct_change() + dropna(how="all")
-    """
+    """r_t = P_t / P_{t-1} - 1, dropping the first (NaN) row."""
     return prices.pct_change(fill_method=None).dropna(how="all")
 
 
@@ -159,9 +156,3 @@ def periods_per_year(index: pd.DatetimeIndex) -> float:
     return (len(index) - 1) / years
 
 
-def weekly_prices(prices: pd.DataFrame | pd.Series) -> pd.DataFrame | pd.Series:
-    """Last price of each week (Friday).
-
-    Weekly returns are less affected by markets closing at different times of day.
-    """
-    return prices.resample("W-FRI").last().dropna(how="all")

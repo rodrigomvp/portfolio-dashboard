@@ -63,3 +63,10 @@ def test_requires_an_exchange_rate_for_each_foreign_market(tmp_path):
     path.write_text(CONFIG.replace("fx_symbols: {USD: EURUSD=X}", ""), encoding="utf-8")
     with pytest.raises(ValueError):
         load_settings(path)
+
+
+def test_snapshot_url_is_optional(settings, tmp_path):
+    assert settings.snapshot_url is None  # CONFIG above has none
+    path = tmp_path / "with_url.yaml"
+    path.write_text(CONFIG + 'snapshot_url: "https://example.com/prices.csv"\n', encoding="utf-8")
+    assert load_settings(path).snapshot_url == "https://example.com/prices.csv"

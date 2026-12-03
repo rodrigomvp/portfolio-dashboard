@@ -48,10 +48,3 @@ def test_align_drops_days_when_no_market_traded():
 def test_periods_per_year_for_business_days():
     index = pd.bdate_range("2020-01-01", "2023-12-31")
     assert metrics.periods_per_year(index) == pytest.approx(261, abs=1)
-
-
-def test_weekly_prices_keep_last_price_of_each_week():
-    prices = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], index=pd.bdate_range("2024-01-01", periods=6))
-    weekly = metrics.weekly_prices(prices)
-    assert list(weekly.index) == [pd.Timestamp("2024-01-05"), pd.Timestamp("2024-01-12")]
-    assert list(weekly) == [5.0, 6.0]

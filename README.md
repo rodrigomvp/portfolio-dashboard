@@ -5,7 +5,9 @@
 
 Interactive dashboard to analyse the risk and return of a stock portfolio: returns, volatility, correlations, drawdowns, risk-adjusted performance, Value-at-Risk and mean-variance optimisation.
 
-**Live demo:** _link added after deployment_ · Development history: [ROADMAP.md](ROADMAP.md)
+**Live demo:** [portfolio-dashboard.streamlit.app](https://portfolio-dashboard-naecnev7va66jaaadxtx23.streamlit.app/) · Development history: [ROADMAP.md](ROADMAP.md)
+
+_The free hosting puts the app to sleep after 12 hours without visitors. If you see "Yes, get this app back up!", click it: the app starts in about a minute._
 
 ![The dashboard: Portugal market, equal-weight portfolio against the PSI since 2018](docs/screenshot.png)
 
@@ -32,7 +34,7 @@ Most portfolio dashboards stop at descriptive charts. This one aims to support a
 portfolio-dashboard/
 ├── app/streamlit_app.py        # Dashboard (UI only, no business logic)
 ├── config/settings.yaml        # Markets, tickers, benchmarks, dates, risk-free rates
-├── data/prices.csv             # Price snapshot, committed daily (the SQLite file is git-ignored)
+├── data/                       # Local SQLite database and CSV (git-ignored; the CSV is published on the `data` branch)
 ├── scripts/update_data.py      # CLI entry point to refresh prices
 ├── src/portfolio/
 │   ├── config.py               # Loads settings.yaml
@@ -58,21 +60,21 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .
 
-streamlit run app/streamlit_app.py   # builds data/prices.db from data/prices.csv on first run
+streamlit run app/streamlit_app.py   # downloads the latest price CSV and builds data/prices.db on first run
 pytest
 
 python scripts/update_data.py        # optional: fetch the newest days from Yahoo Finance
 python scripts/update_data.py --full # optional: download the whole history again
 ```
 
-The repository already contains the prices up to the last weekday, so the app runs without downloading anything.
+The app and the update script fetch the published CSV (prices up to the last weekday) from the repository's `data` branch, so nothing has to be downloaded from Yahoo to run the app.
 
 ## Design
 
 The dashboard answers one question: *is this portfolio worth the risk it takes compared with its market index?*
 The answer is a plain sentence with the actual numbers, and it is the largest text on the page; the app name stays small and every chart below supports that sentence.
 
-- **Choose the view, build the portfolio.** A floating context bar at the top holds what changes *what you are looking at*: market, period, benchmark and currency. The sidebar only holds what *builds* the portfolio: assets, weights and assumptions. On a phone the bar sits at the top of the page, so nothing important hides behind the collapsed sidebar.
+- **Choose the view, build the portfolio.** A floating context bar at the top holds what changes *what you are looking at*: market, period, benchmark and currency. The sidebar only holds what *builds* the portfolio: assets, weights and assumptions. The layout follows the width the page actually has, which shrinks when the sidebar opens: when the four controls no longer fit in one row, the bar wraps into three rows and scrolls away with the page instead of covering it, and the scorecard goes two by two, so no label is ever cut. On a phone the bar sits at the top of the page, so nothing important hides behind the collapsed sidebar.
 - **Glass only where it belongs.** The context bar is the one translucent surface (backdrop blur and a hairline edge, after Apple's Liquid Glass): it floats above content that scrolls beneath it, and charts, tables and text never get glass. With *Reduce transparency* or *Increase contrast* turned on in the system, the bar becomes opaque with a stronger border. Text on the bar keeps at least 6.9:1 contrast even with a coloured chart line passing underneath.
 - **A quiet scorecard.** Return, volatility, Sharpe ratio and max drawdown sit in one row without boxes, each with its difference from the index.
 
@@ -90,7 +92,7 @@ Guided by Apple's Human Interface Guidelines (accessibility, color, typography, 
 
 ### Data
 - Source: Yahoo Finance via yfinance, adjusted daily closes (dividends and splits), Jan 2018 onwards.
-- Pipeline: every weekday at 22:17 UTC, after the New York close, a GitHub Action downloads the whole history again, stores it in SQLite and commits it as `data/prices.csv` if anything changed. The deployed app loads that CSV into SQLite when it starts, so it never calls Yahoo itself. The CSV is sorted by ticker and date, so a normal day adds a few lines to the git diff. The history is downloaded again in full, not just the newest days, because Yahoo recalculates every past adjusted price after each dividend: an incremental update would keep older prices from before the adjustment next to newer prices from after it, and every return across that dividend would be wrong.
+- Pipeline: every weekday at 22:17 UTC, after the New York close, a GitHub Action downloads the whole history again, stores it in SQLite and publishes it as `prices.csv` on the repository's `data` branch. The deployed app downloads that CSV (again whenever its copy is more than 6 hours old) and loads it into SQLite, so it never calls Yahoo itself. The `data` branch holds a single commit that is replaced every day: a full refresh rewrites thousands of rows (about 40% of them on a typical day), and committing it to `main` every day made the repository grow by about 0.4 MB a day. The history is downloaded again in full, not just the newest days, because Yahoo recalculates every past adjusted price after each dividend: an incremental update would keep older prices from before the adjustment next to newer prices from after it, and every return across that dividend would be wrong.
 - Currency: each market is shown in its own currency. With *Show in euros*, US prices are converted with the daily EUR/USD rate (`EURUSD=X`), so returns and volatility are those of a euro investor and include currency risk. Yahoo's daily rate is taken at the start of the London day, so each New York close uses Yahoo's next-day value (`fx.to_new_york_close`); without this, currency moves would land one day late (see `notebooks/03_us_data.ipynb`).
 - Risk-free rate: one per currency, used in the Sharpe ratio — 3-month Euribor for EUR, 3-month US Treasury yield for USD (values and dates in `config/settings.yaml`). When US figures are shown in euros, the EUR rate is used.
 - Quality checks: see `notebooks/01_data_quality.ipynb`.

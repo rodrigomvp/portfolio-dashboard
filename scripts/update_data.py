@@ -5,10 +5,11 @@ Usage:
     python scripts/update_data.py --full   # download the whole history again
 
 Steps:
-  1. Load data/prices.csv into the database if the CSV is newer (e.g. after a git pull).
+  1. Fetch the published CSV (the repository's `data` branch) if the local copy
+     is missing or more than 6 hours old, and load it into the database.
   2. Download prices from Yahoo Finance.
-  3. Write the database back to data/prices.csv, the file that is committed to git
-     and that the deployed app reads.
+  3. Write the database back to data/prices.csv. The daily GitHub Action then
+     publishes that file on the `data` branch, where the deployed app reads it.
 
 Use --full from time to time (the daily GitHub Action always does): Yahoo's
 adjusted prices are recalculated after every dividend, so an incremental update
@@ -21,7 +22,7 @@ import os
 
 from portfolio.config import load_settings
 from portfolio.ingest import update_database
-from portfolio.snapshot import export_csv, sync_from_csv
+from portfolio.snapshot import export_csv, fetch_snapshot, sync_from_csv
 
 
 def main() -> None:
@@ -34,6 +35,8 @@ def main() -> None:
     db_path = settings.database_path
     csv_path = db_path.with_suffix(".csv")
 
+    if settings.snapshot_url and fetch_snapshot(settings.snapshot_url, csv_path):
+        logging.info("Fetched the published snapshot")
     if sync_from_csv(db_path, csv_path):
         logging.info("Loaded %s into the database", csv_path.name)
     update_database(settings, full=args.full)

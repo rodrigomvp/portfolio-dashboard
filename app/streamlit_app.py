@@ -9,8 +9,9 @@ Design: the screen answers one question — is this portfolio worth the risk
 it takes compared with its market's index? The answer is written as a plain
 sentence at the top of the page; everything else supports it.
 
-Data: prices come from data/prices.csv, refreshed every weekday by a GitHub
-Action. The app loads it into SQLite on start and never calls Yahoo itself.
+Data: a GitHub Action downloads the prices every weekday and publishes them as
+a CSV on the repository's `data` branch. The app fetches that file, loads it
+into SQLite and never calls Yahoo itself.
 Theme colours live in .streamlit/config.toml; chart colours are below.
 """
 
@@ -35,7 +36,7 @@ if str(SRC) not in sys.path:
 from portfolio import fx, metrics, optimization, risk
 from portfolio.config import load_settings
 from portfolio.db import get_connection, load_close_prices
-from portfolio.snapshot import sync_from_csv
+from portfolio.snapshot import fetch_snapshot, sync_from_csv
 
 st.set_page_config(page_title="Portfolio Risk Dashboard", page_icon="📈", layout="wide")
 
@@ -159,6 +160,27 @@ st.html(
           [data-testid="stMainBlockContainer"] {{ padding-top: 3.75rem; }}
           [data-testid="stMarkdownContainer"] p.verdict {{ font-size: 1.375rem; }}
       }}
+      /* Layout follows the space the main column actually has (it shrinks when the sidebar opens),
+         so the breakpoints are container queries on the main column, not on the window. */
+      [data-testid="stMainBlockContainer"] {{ container: main / inline-size; }}
+      /* Medium widths: the four controls no longer fit in one row. Market and Period get a full row each
+         (a segmented control can't shrink without clipping its labels), Compare with and Currency share
+         the third row, and the bar, now three rows tall, scrolls away instead of covering the page. */
+      @container main (max-width: 900px) {{
+          .st-key-context_bar [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; row-gap: 0.25rem; }}
+          .st-key-context_bar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{
+              flex: 1 1 100% !important; min-width: 100% !important; }}
+          .st-key-context_bar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(n+3) {{
+              flex: 1 1 calc(50% - 1rem) !important; min-width: calc(50% - 1rem) !important; }}
+          [data-testid="stLayoutWrapper"]:has(> .st-key-context_bar) {{ position: static; }}
+          [data-testid="stLayoutWrapper"]:has(> .st-key-context_bar)::before {{ display: none; }}
+      }}
+      /* The scorecard keeps every label whole: four across when there is room, two by two when not */
+      @container main (max-width: 600px) {{
+          .st-key-scorecard [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; row-gap: 1rem; }}
+          .st-key-scorecard [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{
+              flex: 1 1 calc(50% - 1rem) !important; min-width: calc(50% - 1rem) !important; }}
+      }}
       [data-testid="stMarkdownContainer"] p.verdict strong {{ font-weight: 600; }}
       [data-testid="stMarkdownContainer"] p.chart-title {{ font-size: 1.0625rem; font-weight: 600; color: {T["ink"]}; margin: 1.25rem 0 0.125rem 0; }}
       {CHIP_CSS}
@@ -174,12 +196,25 @@ st.html(
 CSV_PATH = settings.database_path.with_suffix(".csv")
 
 
+@st.cache_data(ttl=15 * 60, show_spinner="Getting the latest prices…")
+def snapshot_version() -> float:
+    """Fetch the published CSV when the local copy is missing or older than 6 hours.
+
+    Checked at most every 15 minutes, so a slow or failed download never runs
+    on every click. Returns the CSV's modification time (0 if there is none),
+    which keys the price cache below.
+    """
+    if settings.snapshot_url:
+        fetch_snapshot(settings.snapshot_url, CSV_PATH)
+    return CSV_PATH.stat().st_mtime if CSV_PATH.exists() else 0.0
+
+
 @st.cache_data(ttl=60 * 60)
 def get_prices(symbols: tuple[str, ...], snapshot_version: float) -> tuple[pd.DataFrame, list[str]]:
     """Load every price, in its own currency, cached across reruns.
 
-    `snapshot_version` is the CSV's modification time: when the daily Action
-    commits new prices, it changes and the cache is rebuilt.
+    `snapshot_version` is the CSV's modification time: when a newer CSV
+    arrives, it changes and the cache is rebuilt.
     Returns the prices and the list of symbols that have no data yet.
     """
     sync_from_csv(settings.database_path, CSV_PATH)
@@ -204,9 +239,13 @@ def market_prices(raw: pd.DataFrame, market, in_base_currency: bool) -> pd.DataF
     return metrics.align_calendars(prices)
 
 
-raw_prices, missing_symbols = get_prices(
-    tuple(settings.all_symbols), CSV_PATH.stat().st_mtime if CSV_PATH.exists() else 0.0
-)
+version = snapshot_version()
+if not version and not settings.database_path.exists():
+    st.error(
+        "The price data could not be downloaded right now. Please reload this page in a few minutes."
+    )
+    st.stop()
+raw_prices, missing_symbols = get_prices(tuple(settings.all_symbols), version)
 if missing_symbols:
     st.error(
         f"No prices yet for {', '.join(missing_symbols)}. "
@@ -514,7 +553,8 @@ st.markdown(
 )
 
 # Scorecard: one quiet row, no boxes — the sentence above is the headline
-c1, c2, c3, c4 = st.columns(4)
+with st.container(key="scorecard"):
+    c1, c2, c3, c4 = st.columns(4)
 c1.metric("Annual return", f"{p['Annual return']:.1%}", pp(diff))
 c2.metric(
     "Annual volatility",

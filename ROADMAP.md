@@ -167,7 +167,8 @@ Plano completo guardado no projeto do Claude (`plano-v1.4-universo-alargado.md`)
 - [ ] Config: `tickers` (universo), `default_tickers`, mapa `sectors`
 - [ ] App: seletor com pesquisa (nome · setor), máximo de 15 ativos, exposição por setor no Overview
 - [ ] Notebook `04_universe_quality.ipynb`: histórico desde 2018, saltos por explicar, moeda
-- [ ] Os dados vêm do GitHub Action diário da Fase 5 (feito)
+- [ ] **Antes de alargar:** o CSV passa do `main` para um branch `data` com um único commit reescrito por dia (`fetch_snapshot`). Com o `--full`, cada commit diário mudava ~19 mil das 45 mil linhas (dividendos + ruído na 6.ª casa decimal do Yahoo): ~0,4 MB/dia, ~350 MB/ano com 70 símbolos
+- [ ] Os dados vêm do GitHub Action diário da Fase 5
 
 **Tag:** `v1.4-asset-universe`
 
@@ -180,8 +181,9 @@ Plano completo guardado no projeto do Claude (`plano-v1.4-universo-alargado.md`)
 - [x] App pronta para o Streamlit Cloud: importa `src/` sem `pip install -e .` e recarrega a cache quando chega um CSV novo
 - [x] GitHub Actions a correr os testes em cada push + badges no README
 - [x] README final: screenshot, Methodology (pipeline de dados) e Limitations completas
-- [ ] **Deploy** no Streamlit Community Cloud e repositório público
-- [ ] Link da demo no README
+- [x] **Deploy** no Streamlit Community Cloud e repositório público (18 nov 2026)
+- [x] Link da demo no README
+- [x] Barra de contexto e indicadores adaptam-se à largura disponível (em ecrãs médios os botões ficavam cortados)
 - [ ] Rever código: nomes claros, docstrings, sem código morto
 - [ ] Adicionar ao CV e LinkedIn (link da demo + link do repositório) e escrever um post curto com 1 insight concreto tirado dos dados
 

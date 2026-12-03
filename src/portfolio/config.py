@@ -32,6 +32,7 @@ class Settings:
     risk_free_rates: dict[str, float] = field(default_factory=dict)
     fx_symbols: dict[str, str] = field(default_factory=dict)
     display_names: dict[str, str] = field(default_factory=dict)
+    snapshot_url: str | None = None
 
     def label(self, symbol: str) -> str:
         """Name shown in the dashboard; falls back to the ticker symbol."""
@@ -97,4 +98,5 @@ def load_settings(path: Path | str = DEFAULT_CONFIG_PATH) -> Settings:
         risk_free_rates={k: float(v) for k, v in (raw.get("risk_free_rates") or {}).items()},
         fx_symbols=fx_symbols,
         display_names=dict(raw.get("display_names") or {}),
+        snapshot_url=raw.get("snapshot_url"),
     )

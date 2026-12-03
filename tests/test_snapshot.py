@@ -85,3 +85,60 @@ def test_sync_loads_a_newer_csv(paths):
     os.utime(csv_path, (now + 10, now + 10))  # CSV newer, e.g. after a git pull
     assert snapshot.sync_from_csv(db_path, csv_path) is True
     assert _count(db_path) == 3
+
+
+# --- fetch_snapshot (v1.4: the CSV lives on the `data` branch) -------------
+
+HEADER = ",".join(snapshot.COLUMNS)
+
+
+@pytest.fixture
+def published(tmp_path):
+    """A CSV standing in for the one on the data branch, reached through a file:// URL."""
+    path = tmp_path / "published.csv"
+    path.write_text(HEADER + "\nAAA,2024-01-02,1,1,1,10,100\n", encoding="utf-8")
+    return path
+
+
+def _age(path, hours):
+    old = os.path.getmtime(path) - hours * 3600
+    os.utime(path, (old, old))
+
+
+def test_fetch_downloads_when_there_is_no_local_copy(published, tmp_path):
+    local = tmp_path / "prices.csv"
+    assert snapshot.fetch_snapshot(published.as_uri(), local) is True
+    assert local.read_text(encoding="utf-8") == published.read_text(encoding="utf-8")
+
+
+def test_fetch_skips_a_recent_local_copy(published, tmp_path):
+    local = tmp_path / "prices.csv"
+    local.write_text(HEADER + "\n", encoding="utf-8")
+    assert snapshot.fetch_snapshot(published.as_uri(), local, max_age_hours=6) is False
+    assert local.read_text(encoding="utf-8") == HEADER + "\n"  # untouched
+
+
+def test_fetch_replaces_an_old_local_copy(published, tmp_path):
+    local = tmp_path / "prices.csv"
+    local.write_text(HEADER + "\n", encoding="utf-8")
+    _age(local, hours=7)
+    assert snapshot.fetch_snapshot(published.as_uri(), local, max_age_hours=6) is True
+    assert "AAA" in local.read_text(encoding="utf-8")
+
+
+def test_failed_download_keeps_the_old_file(tmp_path):
+    local = tmp_path / "prices.csv"
+    local.write_text(HEADER + "\n", encoding="utf-8")
+    _age(local, hours=7)
+    missing = (tmp_path / "nowhere.csv").as_uri()
+    assert snapshot.fetch_snapshot(missing, local) is False
+    assert local.read_text(encoding="utf-8") == HEADER + "\n"
+    assert list(tmp_path.glob("*.part")) == []  # nothing half-written left behind
+
+
+def test_something_that_is_not_a_price_csv_is_rejected(tmp_path):
+    page = tmp_path / "error.html"
+    page.write_text("<html>404: Not Found</html>", encoding="utf-8")
+    local = tmp_path / "prices.csv"
+    assert snapshot.fetch_snapshot(page.as_uri(), local) is False
+    assert not local.exists()
