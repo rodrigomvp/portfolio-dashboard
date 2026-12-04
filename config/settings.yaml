@@ -7,33 +7,85 @@ markets:
   PT:
     name: Portugal
     currency: EUR
+    # Universe: the 16 PSI constituents (Euronext, unchanged since the Sept 2025 review;
+    # the index is reviewed every quarter). Sectors are in `sectors` below.
     tickers:
-      - EDP.LS    # EDP — utilities
-      - GALP.LS   # Galp Energia — energy
-      - JMT.LS    # Jerónimo Martins — consumer staples
-      - NVG.LS    # The Navigator Company — materials (paper)
-      - BCP.LS    # Millennium BCP — financials
-      - SON.LS    # Sonae — consumer staples / retail
+      - EDP.LS    # EDP
+      - EDPR.LS   # EDP Renováveis
+      - GALP.LS   # Galp Energia
+      - JMT.LS    # Jerónimo Martins
+      - SON.LS    # Sonae
+      - BCP.LS    # Millennium BCP
+      - NVG.LS    # The Navigator Company
+      - SEM.LS    # Semapa
+      - ALTR.LS   # Altri
+      - COR.LS    # Corticeira Amorim
+      - NOS.LS    # NOS
+      - RENE.LS   # REN
+      - EGL.LS    # Mota-Engil
+      - CTT.LS    # CTT
+      - IBS.LS    # Ibersol
+      - TDSA.LS   # Teixeira Duarte
+    # The portfolio the app opens with
+    default_tickers: [EDP.LS, GALP.LS, JMT.LS, NVG.LS, BCP.LS, SON.LS]
     benchmarks:
       - PSI20.LS  # PSI
 
   US:
     name: United States
     currency: USD
-    tickers:      # 10 companies, 9 of the 11 S&P 500 sectors
-      - NVDA      # Nvidia — information technology
-      - AAPL      # Apple — information technology
-      - MCD       # McDonald's — consumer discretionary
-      - JPM       # JPMorgan Chase — financials
-      - JNJ       # Johnson & Johnson — health care
-      - XOM       # Exxon Mobil — energy
-      - KO        # Coca-Cola — consumer staples
-      - CAT       # Caterpillar — industrials
-      - GOOGL     # Alphabet — communication services
-      - NEE       # NextEra Energy — utilities
+    # Universe: 44 companies, 4 from each of the 11 S&P 500 sectors. Companies with a recent
+    # spin-off were left out on purpose (Yahoo's adjusted prices do not always correct for one).
+    tickers:
+      - NVDA
+      - AAPL
+      - MSFT
+      - AVGO
+      - GOOGL
+      - META
+      - NFLX
+      - DIS
+      - MCD
+      - AMZN
+      - TSLA
+      - HD
+      - KO
+      - PG
+      - WMT
+      - COST
+      - JNJ
+      - UNH
+      - LLY
+      - ABBV
+      - JPM
+      - BRK-B
+      - V
+      - GS
+      - XOM
+      - CVX
+      - COP
+      - SLB
+      - CAT
+      - UNP
+      - LMT
+      - DE
+      - SHW
+      - APD
+      - ECL
+      - NEM
+      - NEE
+      - DUK
+      - SO
+      - AEP
+      - PLD
+      - AMT
+      - O
+      - EQIX
+    # The portfolio the app opens with: 10 companies from 9 sectors
+    default_tickers: [NVDA, AAPL, MCD, JPM, JNJ, XOM, KO, CAT, GOOGL, NEE]
     benchmarks:   # the first one is the default
       - ^GSPC     # S&P 500
-      - ^NDX      # Nasdaq-100 (only Nvidia, Apple and Alphabet are members)
+      - ^NDX      # Nasdaq-100
 
 # "Show in euros" converts US prices to this currency.
 base_currency: EUR
@@ -64,21 +116,128 @@ snapshot_url: https://raw.githubusercontent.com/rodrigomvp/portfolio-dashboard/d
 # Names shown in the dashboard (optional; falls back to the ticker symbol)
 display_names:
   EDP.LS: EDP
+  EDPR.LS: EDP Renováveis
   GALP.LS: Galp
   JMT.LS: Jerónimo Martins
-  NVG.LS: Navigator
-  BCP.LS: BCP
   SON.LS: Sonae
+  BCP.LS: BCP
+  NVG.LS: Navigator
+  SEM.LS: Semapa
+  ALTR.LS: Altri
+  COR.LS: Corticeira Amorim
+  NOS.LS: NOS
+  RENE.LS: REN
+  EGL.LS: Mota-Engil
+  CTT.LS: CTT
+  IBS.LS: Ibersol
+  TDSA.LS: Teixeira Duarte
   PSI20.LS: PSI
   NVDA: Nvidia
   AAPL: Apple
-  MCD: McDonald's
-  JPM: JPMorgan
-  JNJ: Johnson & Johnson
-  XOM: Exxon Mobil
-  KO: Coca-Cola
-  CAT: Caterpillar
+  MSFT: Microsoft
+  AVGO: Broadcom
   GOOGL: Alphabet
+  META: Meta
+  NFLX: Netflix
+  DIS: Disney
+  MCD: McDonald's
+  AMZN: Amazon
+  TSLA: Tesla
+  HD: Home Depot
+  KO: Coca-Cola
+  PG: Procter & Gamble
+  WMT: Walmart
+  COST: Costco
+  JNJ: Johnson & Johnson
+  UNH: UnitedHealth
+  LLY: Eli Lilly
+  ABBV: AbbVie
+  JPM: JPMorgan
+  BRK-B: Berkshire Hathaway
+  V: Visa
+  GS: Goldman Sachs
+  XOM: Exxon Mobil
+  CVX: Chevron
+  COP: ConocoPhillips
+  SLB: SLB
+  CAT: Caterpillar
+  UNP: Union Pacific
+  LMT: Lockheed Martin
+  DE: Deere
+  SHW: Sherwin-Williams
+  APD: Air Products
+  ECL: Ecolab
+  NEM: Newmont
   NEE: NextEra Energy
+  DUK: Duke Energy
+  SO: Southern Company
+  AEP: American Electric Power
+  PLD: Prologis
+  AMT: American Tower
+  O: Realty Income
+  EQIX: Equinix
   ^GSPC: S&P 500
   ^NDX: Nasdaq-100
+
+# Sector of each company (the 11 GICS sectors, as the S&P 500 uses them)
+sectors:
+  EDP.LS: Utilities
+  EDPR.LS: Utilities
+  RENE.LS: Utilities
+  GALP.LS: Energy
+  JMT.LS: Consumer Staples
+  SON.LS: Consumer Staples
+  BCP.LS: Financials
+  NVG.LS: Materials
+  SEM.LS: Materials
+  ALTR.LS: Materials
+  COR.LS: Materials
+  NOS.LS: Communication Services
+  EGL.LS: Industrials
+  CTT.LS: Industrials
+  TDSA.LS: Industrials
+  IBS.LS: Consumer Discretionary
+  NVDA: Information Technology
+  AAPL: Information Technology
+  MSFT: Information Technology
+  AVGO: Information Technology
+  GOOGL: Communication Services
+  META: Communication Services
+  NFLX: Communication Services
+  DIS: Communication Services
+  MCD: Consumer Discretionary
+  AMZN: Consumer Discretionary
+  TSLA: Consumer Discretionary
+  HD: Consumer Discretionary
+  KO: Consumer Staples
+  PG: Consumer Staples
+  WMT: Consumer Staples
+  COST: Consumer Staples
+  JNJ: Health Care
+  UNH: Health Care
+  LLY: Health Care
+  ABBV: Health Care
+  JPM: Financials
+  BRK-B: Financials
+  V: Financials
+  GS: Financials
+  XOM: Energy
+  CVX: Energy
+  COP: Energy
+  SLB: Energy
+  CAT: Industrials
+  UNP: Industrials
+  LMT: Industrials
+  DE: Industrials
+  SHW: Materials
+  APD: Materials
+  ECL: Materials
+  NEM: Materials
+  NEE: Utilities
+  DUK: Utilities
+  SO: Utilities
+  AEP: Utilities
+  PLD: Real Estate
+  AMT: Real Estate
+  O: Real Estate
+  EQIX: Real Estate

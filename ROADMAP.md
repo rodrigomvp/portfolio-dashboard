@@ -164,11 +164,11 @@ Os dois:
 Plano completo guardado no projeto do Claude (`plano-v1.4-universo-alargado.md`). Resumo:
 
 - [ ] Universo por mercado: os 16 constituintes do PSI e 44 ações americanas (4 por cada um dos 11 setores), com a carteira de hoje como seleção por defeito
-- [ ] Config: `tickers` (universo), `default_tickers`, mapa `sectors`
+- [x] Config: `tickers` (universo), `default_tickers`, mapa `sectors` (dez 2026)
 - [ ] App: seletor com pesquisa (nome · setor), máximo de 15 ativos, exposição por setor no Overview
 - [ ] Notebook `04_universe_quality.ipynb`: histórico desde 2018, saltos por explicar, moeda
-- [ ] **Antes de alargar:** o CSV passa do `main` para um branch `data` com um único commit reescrito por dia (`fetch_snapshot`). Com o `--full`, cada commit diário mudava ~19 mil das 45 mil linhas (dividendos + ruído na 6.ª casa decimal do Yahoo): ~0,4 MB/dia, ~350 MB/ano com 70 símbolos
-- [ ] Os dados vêm do GitHub Action diário da Fase 5
+- [x] **Antes de alargar:** o CSV passa do `main` para um branch `data` com um único commit reescrito por dia (`fetch_snapshot`). Com o `--full`, cada commit diário mudava ~19 mil das 45 mil linhas (dividendos + ruído na 6.ª casa decimal do Yahoo): ~0,4 MB/dia, ~350 MB/ano com 70 símbolos
+- [x] Os dados vêm do GitHub Action diário da Fase 5: o Action descarrega o universo todo, mesmo antes de a app o mostrar (passo 1)
 
 **Tag:** `v1.4-asset-universe`
 

@@ -70,3 +70,44 @@ def test_snapshot_url_is_optional(settings, tmp_path):
     path = tmp_path / "with_url.yaml"
     path.write_text(CONFIG + 'snapshot_url: "https://example.com/prices.csv"\n', encoding="utf-8")
     assert load_settings(path).snapshot_url == "https://example.com/prices.csv"
+
+
+# --- v1.4: asset universe ---------------------------------------------------
+
+def test_default_tickers_fall_back_to_the_whole_universe(settings):
+    assert settings.markets["US"].default_tickers == ["NVDA", "KO"]  # CONFIG above has none
+
+
+def test_default_tickers_are_read(tmp_path):
+    path = tmp_path / "universe.yaml"
+    path.write_text(CONFIG.replace("tickers: [NVDA, KO]", "tickers: [NVDA, KO, PG]\n    default_tickers: [KO]"),
+                    encoding="utf-8")
+    us = load_settings(path).markets["US"]
+    assert us.tickers == ["NVDA", "KO", "PG"]
+    assert us.default_tickers == ["KO"]
+
+
+def test_a_default_outside_the_universe_is_an_error(tmp_path):
+    path = tmp_path / "bad.yaml"
+    path.write_text(CONFIG.replace("tickers: [NVDA, KO]", "tickers: [NVDA, KO]\n    default_tickers: [TSLA]"),
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="TSLA"):
+        load_settings(path)
+
+
+def test_sector_lookup(tmp_path):
+    path = tmp_path / "sectors.yaml"
+    path.write_text(CONFIG + "sectors: {KO: Consumer Staples}\n", encoding="utf-8")
+    s = load_settings(path)
+    assert s.sector("KO") == "Consumer Staples"
+    assert s.sector("NVDA") == "Unclassified"
+
+
+def test_project_settings_name_and_classify_every_company():
+    """The real config/settings.yaml: every company in a universe has a name and a sector."""
+    s = load_settings()
+    for market in s.markets.values():
+        for ticker in market.tickers:
+            assert ticker in s.display_names, f"{ticker} has no display name"
+            assert s.sector(ticker) != "Unclassified", f"{ticker} has no sector"
+        assert len(market.tickers) == len(set(market.tickers)), f"{market.name}: duplicate tickers"

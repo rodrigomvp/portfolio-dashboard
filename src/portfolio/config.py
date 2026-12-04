@@ -13,12 +13,17 @@ DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "settings.yaml"
 
 @dataclass(frozen=True)
 class Market:
-    """One stock market: its assets, the indices they are compared with, and its currency."""
+    """One stock market: its assets, the indices they are compared with, and its currency.
+
+    `tickers` is the universe the user can pick from; `default_tickers` is the
+    portfolio the app opens with.
+    """
 
     name: str
     currency: str
     tickers: list[str]
     benchmarks: list[str]
+    default_tickers: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -33,10 +38,15 @@ class Settings:
     fx_symbols: dict[str, str] = field(default_factory=dict)
     display_names: dict[str, str] = field(default_factory=dict)
     snapshot_url: str | None = None
+    sectors: dict[str, str] = field(default_factory=dict)
 
     def label(self, symbol: str) -> str:
         """Name shown in the dashboard; falls back to the ticker symbol."""
         return self.display_names.get(symbol, symbol)
+
+    def sector(self, symbol: str) -> str:
+         """Sector of a company, or "Unclassified" when settings.yaml gives none."""
+         return self.sectors.get(symbol, "Unclassified")
 
     def currency(self, symbol: str) -> str:
         """Currency of the market that lists `symbol` (the base currency if none does)."""
@@ -79,9 +89,15 @@ def load_settings(path: Path | str = DEFAULT_CONFIG_PATH) -> Settings:
             currency=m.get("currency", base_currency),
             tickers=list(m["tickers"]),
             benchmarks=list(m["benchmarks"]),
+            default_tickers=list(m.get("default_tickers") or m["tickers"]),
         )
         for key, m in raw["markets"].items()
     }
+    for market in markets.values():
+        outside = [t for t in market.default_tickers if t not in market.tickers]
+        if outside:
+            raise ValueError(f"{market.name}: default_tickers not in tickers: {outside}")
+        
     fx_symbols = dict(raw.get("fx_symbols") or {})
 
     missing = {m.currency for m in markets.values() if m.currency != base_currency} - set(fx_symbols)
@@ -99,4 +115,5 @@ def load_settings(path: Path | str = DEFAULT_CONFIG_PATH) -> Settings:
         fx_symbols=fx_symbols,
         display_names=dict(raw.get("display_names") or {}),
         snapshot_url=raw.get("snapshot_url"),
+        sectors=dict(raw.get("sectors") or {}),
     )

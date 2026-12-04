@@ -18,6 +18,7 @@ Theme colours live in .streamlit/config.toml; chart colours are below.
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -246,6 +247,10 @@ if not version and not settings.database_path.exists():
     )
     st.stop()
 raw_prices, missing_symbols = get_prices(tuple(settings.all_symbols), version)
+# v1.4, step 1: the whole universe is downloaded (to validate it), but the app still offers only
+# the default portfolio, so only those symbols have to be there.
+in_use = {s for m in settings.markets.values() for s in (*m.default_tickers, *m.benchmarks)}
+missing_symbols = [s for s in missing_symbols if s in in_use or s in settings.fx_symbols.values()]
 if missing_symbols:
     st.error(
         f"No prices yet for {', '.join(missing_symbols)}. "
@@ -399,7 +404,7 @@ with st.container(key="context_bar"):
             default=list(settings.markets)[0], required=True, key="market", label_visibility="collapsed",
             width="stretch",
         )
-    MARKET = settings.markets[market_key]
+    MARKET = replace(settings.markets[market_key], tickers=settings.markets[market_key].default_tickers)
 
     with col_currency:
         st.markdown('<p class="bar-label">Currency</p>', unsafe_allow_html=True)
