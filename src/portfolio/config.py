@@ -45,8 +45,8 @@ class Settings:
         return self.display_names.get(symbol, symbol)
 
     def sector(self, symbol: str) -> str:
-         """Sector of a company, or "Unclassified" when settings.yaml gives none."""
-         return self.sectors.get(symbol, "Unclassified")
+        """Sector of a company, or "Unclassified" when settings.yaml gives none."""
+        return self.sectors.get(symbol, "Unclassified")
 
     def currency(self, symbol: str) -> str:
         """Currency of the market that lists `symbol` (the base currency if none does)."""
@@ -97,7 +97,7 @@ def load_settings(path: Path | str = DEFAULT_CONFIG_PATH) -> Settings:
         outside = [t for t in market.default_tickers if t not in market.tickers]
         if outside:
             raise ValueError(f"{market.name}: default_tickers not in tickers: {outside}")
-        
+
     fx_symbols = dict(raw.get("fx_symbols") or {})
 
     missing = {m.currency for m in markets.values() if m.currency != base_currency} - set(fx_symbols)

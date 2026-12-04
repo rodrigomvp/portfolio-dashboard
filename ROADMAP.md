@@ -163,12 +163,14 @@ Os dois:
 
 Plano completo guardado no projeto do Claude (`plano-v1.4-universo-alargado.md`). Resumo:
 
-- [ ] Universo por mercado: os 16 constituintes do PSI e 44 ações americanas (4 por cada um dos 11 setores), com a carteira de hoje como seleção por defeito
+- [x] Universo por mercado: os 16 constituintes do PSI e 44 ações americanas (4 por cada um dos 11 setores), com a carteira de hoje como seleção por defeito
 - [x] Config: `tickers` (universo), `default_tickers`, mapa `sectors` (dez 2026)
-- [ ] App: seletor com pesquisa (nome · setor), máximo de 15 ativos, exposição por setor no Overview
-- [ ] Notebook `04_universe_quality.ipynb`: histórico desde 2018, saltos por explicar, moeda
+- [x] App: seletor com pesquisa pelo nome, máximo de 15 empresas, pesos numa tabela editável (em vez de 15 sliders) e exposição por setor no Overview. As caixinhas mostram só o nome: o setor está no gráfico, onde serve para decidir
+- [x] Notebook `04_universe_quality.ipynb`: as 60 empresas passam. Três saltos acima de 30%, todos reais (Mota-Engil ago. 2020, Netflix abr. 2022, Nvidia nov. 2026); Teixeira Duarte e Ibersol pouco líquidas (vai para as Limitations)
 - [x] **Antes de alargar:** o CSV passa do `main` para um branch `data` com um único commit reescrito por dia (`fetch_snapshot`). Com o `--full`, cada commit diário mudava ~19 mil das 45 mil linhas (dividendos + ruído na 6.ª casa decimal do Yahoo): ~0,4 MB/dia, ~350 MB/ano com 70 símbolos
 - [x] Os dados vêm do GitHub Action diário da Fase 5: o Action descarrega o universo todo, mesmo antes de a app o mostrar (passo 1)
+
+- [ ] Confirmar a revisão trimestral do PSI de 9 dez 2026 (efetiva a 21 dez) e acertar a lista se mudar
 
 **Tag:** `v1.4-asset-universe`
 

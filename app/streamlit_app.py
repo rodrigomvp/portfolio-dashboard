@@ -54,6 +54,8 @@ for _key in list(st.session_state):
 name = settings.label  # ticker -> name people recognise ("JMT.LS" -> "Jerónimo Martins")
 
 ROLLING_WINDOW = 60  # trading days (~3 months)
+MAX_ASSETS = 15  # beyond this, the charts stop being readable and the optimiser's weights unstable
+N_SECTORS = 11  # GICS sectors, as the S&P 500 uses them
 MIN_DAYS = 60
 PERIODS = {"1Y": 1, "3Y": 3, "5Y": 5, "Max": None}  # quick ranges, as in Apple's Stocks app
 
@@ -247,8 +249,8 @@ if not version and not settings.database_path.exists():
     )
     st.stop()
 raw_prices, missing_symbols = get_prices(tuple(settings.all_symbols), version)
-# v1.4, step 1: the whole universe is downloaded (to validate it), but the app still offers only
-# the default portfolio, so only those symbols have to be there.
+# The default portfolios, the indices and the exchange rates must be there. A company of the wider
+# universe with no prices is simply left out of the list people pick from.
 in_use = {s for m in settings.markets.values() for s in (*m.default_tickers, *m.benchmarks)}
 missing_symbols = [s for s in missing_symbols if s in in_use or s in settings.fx_symbols.values()]
 if missing_symbols:
@@ -279,6 +281,7 @@ def equal_weights(n: int) -> list[int]:
 def reset_weights(tickers: list[str]) -> None:
     for t, w in zip(tickers, equal_weights(len(tickers))):
         st.session_state[f"weight_{t}"] = w
+    st.session_state["weights_version"] = st.session_state.get("weights_version", 0) + 1
 
 
 def pct(x: float, decimals: int = 1) -> str:
@@ -369,9 +372,10 @@ def to_percent_weights(w: np.ndarray) -> list[int]:
 
 
 def apply_weights(tickers: list[str], percents: list[int]) -> None:
-    """Copy suggested weights into the sidebar sliders, so every tab updates."""
+    """Copy suggested weights into the sidebar table, so every tab updates."""
     for t, w in zip(tickers, percents):
         st.session_state[f"weight_{t}"] = int(w)
+    st.session_state["weights_version"] = st.session_state.get("weights_version", 0) + 1
 
 
 @st.cache_data(show_spinner="Optimising…")
@@ -404,7 +408,8 @@ with st.container(key="context_bar"):
             default=list(settings.markets)[0], required=True, key="market", label_visibility="collapsed",
             width="stretch",
         )
-    MARKET = replace(settings.markets[market_key], tickers=settings.markets[market_key].default_tickers)
+    UNIVERSE = [t for t in settings.markets[market_key].tickers if t in raw_prices.columns]
+    MARKET = replace(settings.markets[market_key], tickers=UNIVERSE)
 
     with col_currency:
         st.markdown('<p class="bar-label">Currency</p>', unsafe_allow_html=True)
@@ -468,24 +473,51 @@ with st.container(key="context_bar"):
 # --------------------------------------------------------------------------
 with st.sidebar:
     st.header("Portfolio")
-    st.session_state.setdefault(f"assets_{market_key}", MARKET.tickers)
-    n_chosen = len(st.session_state[f"assets_{market_key}"])
+    assets_key = f"assets_{market_key}"
+    st.session_state.setdefault(assets_key, list(MARKET.default_tickers))
+    n_chosen = len(st.session_state[assets_key])
     # Progressive disclosure: the full list of chips only when people want to change it
-    with st.expander(f"Assets · {n_chosen} of {len(MARKET.tickers)}"):
+    # The key keeps the expander open while its label changes with each pick
+    with st.expander(f"Companies · {n_chosen} of {len(UNIVERSE)}", key=f"companies_{market_key}"):
         selected = st.multiselect(
-            "Assets", MARKET.tickers, format_func=name, key=f"assets_{market_key}", label_visibility="collapsed"
+            "Companies", sorted(UNIVERSE, key=name), format_func=name, key=assets_key,
+            max_selections=MAX_ASSETS, select_all=False, filter_mode="contains", placeholder="Search by name",
+            label_visibility="collapsed",
         )
+        st.caption(f"Up to {MAX_ASSETS} companies, so the charts stay readable.")
     if not selected:
-        st.warning("Choose at least one asset to build the portfolio.")
+        st.warning("Choose at least one company to build the portfolio.")
         st.stop()
 
+    # Weights live in session_state as weight_<ticker> (whole percentages). A company that joins
+    # gets an equal share; the table below edits them.
     for t, w in zip(selected, equal_weights(len(selected))):
         st.session_state.setdefault(f"weight_{t}", w)
-
-    st.markdown("**Weights**")
-    raw_weights = {
-        t: st.slider(name(t), 0, 100, step=1, format="%d%%", key=f"weight_{t}") for t in selected
-    }
+    table = pd.DataFrame(
+        {
+            "Company": [name(t) for t in selected],
+            "Weight": [st.session_state[f"weight_{t}"] for t in selected],
+        },
+        index=selected,
+    )
+    # A new key whenever the rows change or weights are set from outside the table (Equal weights,
+    # suggested weights), so the table starts again from the stored values.
+    editor_key = f"weights_{st.session_state.get('weights_version', 0)}_{'|'.join(selected)}"
+    edited = st.data_editor(
+        table, key=editor_key, hide_index=True, disabled=["Company"], width="stretch",
+        height=35 * (len(table) + 1) + 3,  # every row visible: no scrolling inside the sidebar
+        column_config={
+            "Company": st.column_config.TextColumn("Company", width=140),
+            "Weight": st.column_config.NumberColumn(
+                "Weight", min_value=0, max_value=100, step=1, format="%d%%", required=True, width=72,
+                help="Whole percentages. If they don't add up to 100%, they are rescaled.",
+            ),
+        },
+    )
+    for t in selected:
+        value = edited.at[t, "Weight"]
+        st.session_state[f"weight_{t}"] = int(value) if pd.notna(value) else 0
+    raw_weights = {t: st.session_state[f"weight_{t}"] for t in selected}
     total = sum(raw_weights.values())
     if total == 0:
         st.error("Set at least one weight above 0%.")
@@ -596,6 +628,37 @@ with tab_overview:
         line_chart({"Portfolio": port_value, name(BENCH): bench_value}, end_labels=CURRENCY_SIGN + "{:,.0f}"),
         theme=None, config=CHART_CONFIG,
     )
+
+    sector_weights = (
+        pd.Series(weights).groupby(settings.sector).sum().sort_values()  # ascending: largest bar on top
+    )
+    members = pd.Series(selected).groupby(lambda i: settings.sector(selected[i])).agg(
+        lambda idx: ", ".join(name(t) for t in idx)
+    )
+    largest = sector_weights.index[-1]
+    if len(sector_weights) == 1:
+        sector_sentence = f"Every company in the portfolio is in {largest}."
+    else:
+        sector_sentence = (
+            f"The portfolio spans {len(sector_weights)} of the {N_SECTORS} sectors; "
+            f"the largest, {largest}, holds {pct(sector_weights.iloc[-1], 0)} of it."
+        )
+    chart_header("Sectors", sector_sentence)
+    fig = go.Figure(
+        go.Bar(
+            x=sector_weights.values, y=sector_weights.index, orientation="h",
+            marker={"color": T["portfolio"], "cornerradius": 4},
+            text=[" " + pct(v, 0) for v in sector_weights.values], textposition="outside",  # thin space off the bar end
+            textfont={"color": T["ink"]}, cliponaxis=False,
+            customdata=[members.get(sec, "") for sec in sector_weights.index],
+            hovertemplate="<b>%{y}</b> · %{x:.0%}<br>%{customdata}<extra></extra>",
+        )
+    )
+    base_layout(fig, height=56 + 34 * len(sector_weights))
+    fig.update_layout(bargap=0.35, margin={"t": 8, "b": 8, "l": 8, "r": 48}, showlegend=False)
+    fig.update_xaxes(visible=False, range=[0, sector_weights.max() * 1.15])
+    fig.update_yaxes(side="left", gridcolor="rgba(0,0,0,0)", tickfont={"color": T["ink"]}, ticksuffix="  ")
+    st.plotly_chart(fig, theme=None, config=CHART_CONFIG)
 
     st.subheader("By asset")
     st.dataframe(
